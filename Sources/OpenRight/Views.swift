@@ -6,38 +6,51 @@ import OpenRightCore
 struct SettingsView: View {
     @ObservedObject var model: AppModel
     @State private var section: SettingsSection = .general
+    @State private var confirmingReset = false
 
     var body: some View {
         HStack(spacing: 0) {
             sidebar
             Divider()
-            Group {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(section.rawValue)
+                    .font(.title2.bold())
+                    .padding(.horizontal, 22).padding(.top, 18)
                 switch section {
                 case .general:
-                    ScrollView { general.padding(18).frame(maxWidth: .infinity, alignment: .leading) }
+                    ScrollView { general.padding(20).frame(maxWidth: .infinity, alignment: .leading) }
                 case .apps:
-                    AppsSettingsView(model: model).padding(18)
+                    AppsSettingsView(model: model).padding(20)
                 case .about:
-                    ScrollView { about.padding(18).frame(maxWidth: .infinity, alignment: .leading) }
+                    ScrollView { about.padding(20).frame(maxWidth: .infinity, alignment: .leading) }
                 }
             }
             .background(Color(NSColor.windowBackgroundColor))
         }
         .frame(minWidth: 660, idealWidth: 720, minHeight: 440, idealHeight: 560)
-        .tint(.teal)
         .onChange(of: model.preferences) { _ in model.savePreferences() }
     }
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 6) {
+                ProductIcon(size: 36)
+                Text("OpenRight").font(.headline)
+            }
+            .padding(.top, 16).padding(.leading, 2)
             VStack(spacing: 4) {
                 ForEach(SettingsSection.allCases) { item in
                     Button { section = item } label: {
-                        Label(item.rawValue, systemImage: item.symbol)
+                        HStack(spacing: 8) {
+                            Image(systemName: item.symbol)
+                                .frame(width: 18)
+                                .foregroundStyle(section == item ? Color.accentColor : .secondary)
+                            Text(item.rawValue)
+                        }
                             .font(.system(size: 13, weight: section == item ? .semibold : .regular))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 10).padding(.vertical, 8)
-                            .background(section == item ? Color.teal.opacity(0.14) : Color.clear)
+                            .background(section == item ? Color.accentColor.opacity(0.14) : Color.clear)
                             .clipShape(RoundedRectangle(cornerRadius: 7))
                             .contentShape(Rectangle())
                     }
@@ -46,22 +59,22 @@ struct SettingsView: View {
                     .accessibilityAddTraits(section == item ? .isSelected : [])
                 }
             }
-            .padding(.top, 12)
             Spacer()
+            Divider()
             HStack(spacing: 6) {
                 Circle().fill(statusColor).frame(width: 6, height: 6)
                 Text(model.isPaused ? "Shortcuts paused" : !model.shortcutsAllowed ? "Trigger unavailable" : model.listenerActive ? "Shortcuts active" : "Setup needed")
-                    .font(.system(size: 10))
+                    .font(.callout)
             }
             .padding(.horizontal, 4).padding(.bottom, 14)
         }
         .padding(.horizontal, 10)
-        .frame(width: 148)
+        .frame(width: 164)
         .background(.thinMaterial)
     }
 
     private var statusColor: Color {
-        model.isPaused || !model.shortcutsAllowed ? .orange : model.listenerActive ? .teal : .secondary
+        model.isPaused || !model.shortcutsAllowed ? .orange : model.listenerActive ? .green : .secondary
     }
 
     private var general: some View {
@@ -71,7 +84,7 @@ struct SettingsView: View {
             }
             SettingsCard {
                 VStack(alignment: .leading, spacing: 12) {
-                    settingRow("Trigger", detail: "Hold this modifier and press an app's key.") {
+                    settingRow("Trigger", detail: "Hold this key and press an app’s initial.") {
                         Picker("Trigger", selection: $model.preferences.trigger) {
                             ForEach(Trigger.allCases, id: \.self) { trigger in Text(triggerTitle(trigger)).tag(trigger) }
                         }
@@ -79,7 +92,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("trigger-picker")
                     }
                     Divider()
-                    settingRow("Repeat key", detail: "Choose what happens when the matching app is already active.") {
+                    settingRow("Press again", detail: "Choose what a repeated shortcut does.") {
                         Picker("Repeat behavior", selection: $model.preferences.repeatBehavior) {
                             Text("Cycle matching apps").tag(RepeatBehavior.cycle)
                             Text("Hide the active app").tag(RepeatBehavior.hide)
@@ -88,29 +101,32 @@ struct SettingsView: View {
                         .accessibilityIdentifier("repeat-picker")
                     }
                     Divider()
-                    settingRow("Disabled keys", detail: "These letters and numbers keep their usual shortcuts.") {
-                        TextField("For example, qw", text: $model.preferences.disabledKeys)
+                    settingRow("Disabled keys", detail: "These keep their usual shortcuts.") {
+                        TextField("Letters or numbers", text: $model.preferences.disabledKeys)
                             .textFieldStyle(.roundedBorder).frame(width: 172)
                             .accessibilityIdentifier("disabled-keys")
                     }
-                    if model.accessibilityGranted {
-                        Divider()
-                        Toggle("Pause shortcuts", isOn: $model.isPaused)
-                            .toggleStyle(.switch).accessibilityIdentifier("pause-toggle")
+                    Divider()
+                    HStack {
+                        Button("Search apps…") { model.showLauncher?() }
+                        Spacer()
+                        KeyCap(key: triggerTitle(model.preferences.trigger))
+                        KeyCap(key: "Space")
                     }
                 }
             }
             SettingsCard {
-                Toggle("Start at login", isOn: Binding(get: { model.preferences.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-                    .toggleStyle(.switch).accessibilityIdentifier("login-toggle")
+                VStack(spacing: 10) {
+                    if model.accessibilityGranted {
+                        SettingsSwitch(title: "Pause shortcuts", isOn: $model.isPaused)
+                            .accessibilityIdentifier("pause-toggle")
+                        Divider()
+                    }
+                    SettingsSwitch(title: "Start at login", isOn: Binding(get: { model.preferences.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+                        .accessibilityIdentifier("login-toggle")
+                }
             }
             UpdatesSettingsView(service: model.updates)
-            HStack {
-                Button("Search apps…") { model.showLauncher?() }
-                Spacer()
-                Text("\(triggerTitle(model.preferences.trigger)) + Space")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-            }
             if !model.statusMessage.isEmpty {
                 Text(model.statusMessage).font(.system(size: 12)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -123,8 +139,11 @@ struct SettingsView: View {
         SettingsCard {
             VStack(alignment: .leading, spacing: 12) {
                 if !model.accessibilityGranted {
-                    Text("Enable Accessibility to use global shortcuts.")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                    Label("Allow global shortcuts", systemImage: "accessibility")
+                        .font(.headline)
+                    Text("Turn on OpenRight in System Settings → Privacy & Security → Accessibility. OpenRight doesn’t record what you type.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     HStack {
                         Button("Enable Accessibility", action: model.requestAccessibility)
                             .buttonStyle(.borderedProminent).accessibilityIdentifier("enable-accessibility")
@@ -151,13 +170,13 @@ struct SettingsView: View {
             SettingsCard {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 10) {
-                        Image(systemName: "command.square.fill").font(.system(size: 32)).foregroundStyle(.teal)
+                        ProductIcon(size: 56)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("OpenRight").font(.headline)
                             Text(appVersionDescription).font(.system(size: 11)).foregroundStyle(.secondary)
                         }
                     }
-                    Text("Independent implementation. MIT licensed.")
+                    Text("Free and open source under the MIT license.")
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                     HStack(spacing: 16) {
                         Link("Source code", destination: URL(string: "https://github.com/MaxTheTurtle0/OpenRight")!)
@@ -171,14 +190,24 @@ struct SettingsView: View {
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button("Restore default settings", action: model.restoreDefaults)
+            Button("Restore default settings…") { confirmingReset = true }
                 .accessibilityIdentifier("restore-defaults")
+                .alert("Restore default settings?", isPresented: $confirmingReset) {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Restore defaults", role: .destructive, action: model.restoreDefaults)
+                } message: {
+                    Text("This removes all pins, resets shortcuts and turns off Start at login.")
+                }
         }
     }
 
     private func settingRow<Content: View>(_ title: String, detail: String, @ViewBuilder control: () -> Content) -> some View {
         HStack(spacing: 12) {
-            Text(title).font(.system(size: 13, weight: .medium)).help(detail)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).fontWeight(.medium)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 6)
             control()
         }
@@ -193,23 +222,17 @@ private struct UpdatesSettingsView: View {
         SettingsCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Updates").font(.system(size: 13, weight: .medium))
+                    Text(appVersionDescription).foregroundStyle(.secondary)
                     Spacer()
-                    Text(appVersionDescription).font(.system(size: 11)).foregroundStyle(.secondary)
+                    Button(service.isConfigured && !service.canCheckForUpdates ? "Checking…" : "Check for Updates…",
+                           action: service.checkForUpdates)
+                        .disabled(!service.canCheckForUpdates).accessibilityIdentifier("check-for-updates")
                 }
-                Toggle("Automatically check for updates", isOn: Binding(
+                SettingsSwitch(title: "Automatically check for updates", isOn: Binding(
                     get: { service.automaticallyChecksForUpdates },
                     set: { service.setAutomaticallyChecksForUpdates($0) }
                 ))
-                .font(.system(size: 13)).toggleStyle(.switch)
                 .disabled(!service.isConfigured).accessibilityIdentifier("automatic-update-checks")
-                HStack {
-                    Button("Check for Updates…", action: service.checkForUpdates)
-                        .disabled(!service.canCheckForUpdates).accessibilityIdentifier("check-for-updates")
-                    if service.isConfigured && !service.canCheckForUpdates {
-                        Text("Checking…").font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                }
                 if !service.isConfigured {
                     Text(service.statusDescription).font(.system(size: 11)).foregroundStyle(.secondary)
                 }
@@ -267,13 +290,16 @@ struct AppsSettingsView: View {
                 TextField("Filter apps or keys", text: $query)
                     .textFieldStyle(.roundedBorder).accessibilityIdentifier("apps-filter")
                 Button("Add pin…") { addingPin = true }
+                    .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("add-app-pin")
                     .popover(isPresented: $addingPin) { AppKeysEditor(model: model) }
                 Button(action: model.refreshApplications) { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).help("Refresh apps")
                     .accessibilityLabel("Refresh apps").accessibilityIdentifier("refresh-apps")
             }
-            .controlSize(.small)
+            Text("Select an app to open it. Use the pin to give it a dedicated key.")
+                .font(.callout).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             ScrollView {
                 if groups.isEmpty && !hasUnassigned {
                     Text(filter.isEmpty ? "No apps yet. Add a pin or refresh." : "No apps match your search.")
@@ -296,7 +322,7 @@ struct AppsSettingsView: View {
                             }
                             if hasUnassigned {
                                 HStack(alignment: .top, spacing: 12) {
-                                    Text("No key").font(.system(size: 10)).foregroundStyle(.secondary)
+                                    Text("No key").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
                                         .frame(width: 32).padding(.top, 9)
                                         .accessibilityIdentifier("apps-without-key")
                                     VStack(spacing: 0) {
@@ -346,7 +372,7 @@ private struct AppSettingsRow: View {
             Button { editingKeys = true } label: {
                 Image(systemName: bindings.isEmpty ? "pin" : "pin.fill")
                     .font(.system(size: 11))
-                    .foregroundStyle(bindings.isEmpty ? Color.secondary : Color.teal)
+                    .foregroundStyle(bindings.isEmpty ? Color.secondary : Color.accentColor)
                     .frame(width: 24, height: 24).contentShape(Rectangle())
             }
             .buttonStyle(.plain).help("Manage keys for \(app.name)")
@@ -510,7 +536,7 @@ struct LauncherView: View {
         let results = self.results
         return VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass").font(.system(size: 21)).foregroundStyle(.teal)
+                Image(systemName: "magnifyingglass").font(.system(size: 21)).foregroundStyle(Color.accentColor)
                 LauncherSearchField(text: $model.searchQuery, onMove: moveSelection, onSubmit: activateSelection, onDismiss: onDismiss)
                     .frame(height: 32)
                     .accessibilityIdentifier("launcher-search")
@@ -519,7 +545,7 @@ struct LauncherView: View {
                 }
                 .buttonStyle(.plain).accessibilityLabel("Close app search")
             }
-            .padding(22)
+            .padding(18)
             Divider()
             ScrollViewReader { proxy in
                 ScrollView {
@@ -537,19 +563,19 @@ struct LauncherView: View {
                                 Button { activateResult(app) } label: {
                                     HStack(spacing: 12) {
                                         AppIcon(path: app.path, size: 36)
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(app.name).font(.system(size: 14, weight: .medium)).foregroundStyle(.primary)
-                                            Text(app.isRunning ? "Running" : "Launch app")
-                                                .font(.system(size: 11)).foregroundStyle(.secondary)
-                                        }
+                                        Text(app.name).font(.system(size: 15, weight: .medium)).lineLimit(1)
                                         Spacer()
                                         if index == model.selectedSearchIndex {
-                                            Image(systemName: "return").font(.system(size: 13)).foregroundStyle(.teal)
+                                            Text(app.isRunning ? "Switch to app" : "Launch app")
+                                                .font(.callout).foregroundStyle(.secondary)
+                                            Image(systemName: "return").foregroundStyle(Color.accentColor)
+                                        } else if app.isRunning {
+                                            Text("Running").font(.callout).foregroundStyle(.secondary)
                                         }
                                     }
                                     .padding(.horizontal, 13).padding(.vertical, 10)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(index == model.selectedSearchIndex ? Color.teal.opacity(0.13) : Color.clear)
+                                    .background(index == model.selectedSearchIndex ? Color.accentColor.opacity(0.13) : Color.clear)
                                     .clipShape(RoundedRectangle(cornerRadius: 9))
                                     .contentShape(Rectangle())
                                 }
@@ -562,7 +588,7 @@ struct LauncherView: View {
                     }
                     .padding(10)
                 }
-                .frame(height: 342)
+                .frame(height: 312)
                 .onChange(of: model.selectedSearchIndex) { value in
                     guard results.indices.contains(value) else { return }
                     proxy.scrollTo(results[value].id, anchor: .center)
@@ -570,10 +596,11 @@ struct LauncherView: View {
             }
             Divider()
             HStack(spacing: 7) {
-                Text("↑ ↓").font(.system(size: 11, weight: .medium, design: .monospaced))
-                Text("select").font(.system(size: 11)).foregroundStyle(.secondary)
-                KeyCap(key: "return")
-                Text("open").font(.system(size: 11)).foregroundStyle(.secondary)
+                KeyCap(key: "↑")
+                KeyCap(key: "↓")
+                Text("Select").font(.callout).foregroundStyle(.secondary)
+                KeyCap(key: "↩").padding(.leading, 8)
+                Text("Open").font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Text("\(results.count) app\(results.count == 1 ? "" : "s")")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -584,7 +611,6 @@ struct LauncherView: View {
         .background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Color.primary.opacity(0.08)))
-        .tint(.teal)
         .onAppear(perform: resetSelection)
         .onChange(of: model.searchQuery) { _ in resetSelection() }
         .onExitCommand(perform: onDismiss)
@@ -675,6 +701,18 @@ private struct LauncherSearchField: NSViewRepresentable {
     }
 }
 
+private struct SettingsSwitch: View {
+    let title: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            Text(title).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .toggleStyle(.switch)
+    }
+}
+
 private struct SettingsCard<Content: View>: View {
     var padding: CGFloat = 14
     @ViewBuilder var content: Content
@@ -720,6 +758,13 @@ private func triggerTitle(_ trigger: Trigger) -> String {
     }
 }
 
-private func firstKey(_ name: String) -> String {
-    ShortcutKey.initial(for: name) ?? ""
+private struct ProductIcon: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(nsImage: NSImage(named: "AppIcon") ?? NSApp.applicationIconImage)
+            .resizable().interpolation(.high)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
 }

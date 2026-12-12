@@ -6,6 +6,8 @@ OpenRight is a small, MIT-licensed macOS app switcher. Hold Right Command and pr
 
 This is an independent implementation inspired by [rcmd](https://lowtechguys.com/rcmd/). It does not contain rcmd code, assets, or configuration.
 
+[Watch the demo](https://openright.ma2.dev/#demo) · [Shortcut guide](https://openright.ma2.dev/#shortcuts)
+
 ## Download
 
 Download the latest DMG from [GitHub Releases](https://github.com/MaxTheTurtle0/OpenRight/releases/latest), open it, and drag OpenRight into Applications. The release pipeline requires Developer ID signing and Apple notarization before publishing. Universal releases support Apple Silicon and Intel Macs running macOS 13 or later.
