@@ -34,3 +34,7 @@ Verify with `curl -I https://openright.ma2.dev`.
 The 12-second silent recording in `public/demo.mp4` uses OpenRight on macOS with two staged apps, Palette and Timer. A test harness sent shortcuts to the keyboard monitor and typed the search into the native launcher. The edit combines the apps’ own captured views with a backdrop and shortcut labels. It contains no desktop capture or personal app catalog.
 
 When replacing it, update the WebP poster, duration, and text alternative in `src/pages/index.astro`. Test play, pause, seek and fullscreen on desktop and a phone-sized viewport. The player falls back to native video controls without JavaScript.
+
+Cloudflare routes only `/demo.mp4` through `worker.js` for HTTP byte ranges. This keeps seeking available when static assets return the entire file. The handler buffers the small movie for partial requests. Run `bun test` and check for a 206 response with `curl -sS -r 0-1 https://openright.ma2.dev/demo.mp4 -o /dev/null -D -` after deployment.
+
+For a local check of the Worker, run `bun run build` then `node node_modules/wrangler/bin/wrangler.js dev --local` with Node.js 24. Wrangler’s local development proxy requires Node for request forwarding. Astro preview serves the static output directly.
