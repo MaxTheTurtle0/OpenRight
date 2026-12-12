@@ -28,3 +28,9 @@ bun run deploy                    # astro build && wrangler deploy
 ```
 
 Verify with `curl -I https://openright.ma2.dev`.
+
+## Demo
+
+The 12-second silent recording in `public/demo.mp4` uses OpenRight on macOS with two staged apps, Palette and Timer. A test harness sent shortcuts to the keyboard monitor and typed the search into the native launcher. The edit combines the apps’ own captured views with a backdrop and shortcut labels. It contains no desktop capture or personal app catalog.
+
+When replacing it, update the WebP poster, duration, and text alternative in `src/pages/index.astro`. Test play, pause, seek and fullscreen on desktop and a phone-sized viewport. The player falls back to native video controls without JavaScript.
