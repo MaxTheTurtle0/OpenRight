@@ -31,7 +31,9 @@ Verify with `curl -I https://openright.ma2.dev`.
 
 ## Demo
 
-The 12-second silent recording in `public/demo.mp4` uses OpenRight on macOS with two staged apps, Palette and Timer. A test harness sent shortcuts to the keyboard monitor and typed the search into the native launcher. The edit combines the apps’ own captured views with a backdrop and shortcut labels. It contains no desktop capture or personal app catalog.
+The 12-second recording in `public/demo.mp4` shows OpenRight 0.2.6 switching between Google Chrome, Xcode and Finder on macOS. Recordly captured the real windows as scripted Right Command shortcuts went through the installed app. The edit crops the desktop, adds shortcut labels and omits audio and capture metadata. The WebP poster is a frame from the same recording.
+
+For a new take, use a fresh browser profile, public project files, a plain backdrop and a Finder window with the sidebar hidden. Keep the menu bar and Dock outside the capture area. Review the final clip for notifications and personal information before publishing. Keep raw recordings outside the repository.
 
 When replacing it, update the WebP poster, duration, and text alternative in `src/pages/index.astro`. Test play, pause, seek and fullscreen on desktop and a phone-sized viewport. The player falls back to native video controls without JavaScript.
 
